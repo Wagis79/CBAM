@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<style>
+  :root{--bg:#0b1020;--card:#121a34;--ink:#e9edff;--muted:#9fb0e4;--line:#24356a;--accent:#6aa6ff;color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  .wrap{max-width:1120px;margin:0 auto;padding:16px;display:grid;gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  h1{font-size:18px;margin:0 0 6px}
+  .sub{font-size:12px;color:var(--muted);margin:0 0 4px}
+  label{font-size:12px;color:var(--muted);display:block;margin:8px 0 6px}
+  input,select,button,textarea{font-size:14px}
+  input[type="number"],select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #2a3a72;background:#0e1833;color:var(--ink)}
+  textarea{min-height:120px}
+  button{background:#0e1833;border:1px solid #2a3a72;border-radius:10px;color:var(--ink);padding:8px 12px;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:10px}
+  .g3{grid-column:span 3}.g4{grid-column:span 4}.g6{grid-column:span 6}.g8{grid-column:span 8}.g12{grid-column:span 12}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .seg{display:inline-flex;background:#0e1833;border:1px solid #2a3a72;border-radius:999px;overflow:hidden}
+  .seg button{padding:8px 12px;border:0;background:transparent;color:var(--muted);cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:#06102b}
+  .hint{font-size:12px;color:var(--muted)}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid #2a3a72;background:#0e1833;color:#cfe0ff}
+
+  .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .kpi .box{background:#0d1530;border:1px solid #27366f;border-radius:12px;padding:12px}
+  .kpi .ttl{color:var(--muted);font-size:12px}
+  .kpi .val{font-size:18px;font-weight:800}
+  .kpi .pct{font-size:12px;color:var(--muted);margin-top:2px}
+
+  .expl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .expl .pane{background:#0d1530;border:1px solid #27366f;border-radius:12px;padding:12px}
+  .expl h3{margin:0 0 6px;font-size:13px}
+  .expl .formula{font-size:12px;background:#0b122a;border:1px solid #223466;border-radius:8px;padding:8px}
+  .expl .kv{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:12px}
+  .expl .kv div:nth-child(odd){color:#9fb0e4}
+  .expl .kv div:nth-child(even){text-align:right;font-family:ui-monospace,Menlo,Consolas,monospace}
+
+  svg{width:100%;height:360px;background:#0b122a;border:1px solid var(--line);border-radius:12px}
+  .legend{display:flex;gap:12px;margin-top:6px;font-size:12px;color:#c0caef;flex-wrap:wrap}
+  .dot{width:10px;height:10px;border-radius:50%}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px;border-bottom:1px solid #203065}
+  th{text-align:left;color:#c7d2ff}
+  td.num{text-align:right}
+
+  details.admin > summary{cursor:pointer; list-style:none}
+  details.admin > summary::-webkit-details-marker{display:none}
+  .adm-grid{display:grid;grid-template-columns:1fr;gap:12px}
+  .adm-section{border:1px dashed #2a3a72;border-radius:12px;padding:12px}
+  .adm-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .adm-head h3{margin:0;font-size:14px}
+  .mini-btn{padding:6px 10px;border-radius:8px}
+  .tbl-scroll{overflow:auto}
+
+  @media (max-width:920px){.expl{grid-template-columns:1fr}}
+  @media (max-width:760px){.kpi{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  
+  <!-- STYRNING -->
+  <section class="card">
+    <div class="grid">
+      <div class="g6">
+        <label>Produkt</label>
+        <div class="row">
+          <select id="product"></select>
+          <span id="meta" class="mono hint"></span>
+        </div>
+        <div class="hint">Produkten sätter <b>CI_import</b>, <b>CI_benchmark</b>, <b>grupp (N/M)</b> och <b>KN</b>. Du kan skriva över CI-värden manuellt.</div>
+      </div>
+
+      <div class="g3">
+        <label>Grundpris (€/t)</label>
+        <input id="base" type="number" min="0" step="0.01" value="300"/>
+      </div>
+
+      <div class="g3">
+        <label>EUA-pris</label>
+        <div class="seg" id="segEUA" role="group" aria-label="EUA-läge">
+          <button type="button" aria-pressed="false" data-mode="min">min</button>
+          <button type="button" aria-pressed="true"  data-mode="mid">mid</button>
+          <button type="button" aria-pressed="false" data-mode="max">max</button>
+          <button type="button" aria-pressed="false" data-mode="manual">manuellt</button>
+        </div>
+        <div class="row">
+          <input id="eua" type="number" min="0" step="0.01" value="140" style="width:160px"/>
+          <span class="hint">När läge = manuellt. Annars hämtas per år från prognostabellen.</span>
+        </div>
+
+        <!-- ETS/urklipp -->
+        <label style="margin-top:10px">Hämta aktuell ETS-kurs</label>
+        <div class="row">
+          <input id="ets" type="number" min="0" step="0.01" value="90" style="width:140px"/>
+          <button id="btnOpenTE" type="button">Öppna pris-sida</button>
+          <button id="btnPasteETS" type="button">Klistra in ETS</button>
+        </div>
+        <div id="etsStatus" class="hint"></div>
+      </div>
+
+      <div class="g4">
+        <label>Avdrag i ursprungsland (carbon_credit_export, €/t CO₂)</label>
+        <input id="credit" type="number" min="0" step="0.01" value="0"/>
+        <div class="hint"><b>P_EUA,eff = max(0, P_EUA − avdrag)</b>. Används i CBAM.</div>
+      </div>
+
+      <div class="g8">
+        <label>Beräkningsläge</label>
+        <div class="row">
+          <div class="seg" id="segCalc" role="group" aria-label="Beräkning">
+            <button type="button" aria-pressed="true"  data-calc="benchmark">Benchmark</button>
+            <button type="button" aria-pressed="false" data-calc="simple">Simple</button>
+          </div>
+          <span id="calcBadge" class="badge">Benchmark: CBAM = max(0, CI_import − CI_benchmark × F) × P_EUA,eff</span>
+        </div>
+        <div class="hint">
+          <b>Benchmark</b> drar av EU-benchmark justerad med <b>F_CBAM</b>.  
+          <b>Simple</b> bortser från benchmark: CBAM = CI_import × P_EUA,eff.
+        </div>
+      </div>
+
+      <div class="g4">
+        <label>CI_import (tCO₂e/t)</label>
+        <input id="ciImport" type="number" min="0" step="0.01"/>
+      </div>
+      <div class="g4">
+        <label>CI_benchmark (tCO₂e/t)</label>
+        <input id="ciBm" type="number" min="0" step="0.01"/>
+      </div>
+      <div class="g4">
+        <label>Grupp</label>
+        <input id="grp" type="text" disabled/>
+        <div class="hint">Styr RU/BY specifika nivåer: N-varor vs M-varor.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- KPI -->
+  <section class="card">
+    <div class="kpi" aria-live="polite">
+      <div class="box">
+        <div class="ttl">Vald period • CBAM</div>
+        <div id="kpiCBAM" class="val">–</div>
+        <div id="kpiCBAMmeta" class="pct">–</div>
+      </div>
+      <div class="box">
+        <div class="ttl">Vald period • Icke-EU total</div>
+        <div id="kpiNon" class="val">–</div>
+        <div id="kpiNonPct" class="pct">–</div>
+      </div>
+      <div class="box">
+        <div class="ttl">Vald period • RU under / över</div>
+        <div id="kpiRU" class="val">–</div>
+        <div id="kpiRUmeta" class="pct">–</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GRAF — flyttad upp före formel -->
+  <section class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <span class="mono">EU, Icke-EU, RU/BY under tröskel, RU/BY över tröskel • klicka ett år</span>
+      <span class="hint">RU/BY = (grundpris×1,065) + CBAM + specifik tull</span>
+    </div>
+    <div id="chartWrap" style="position:relative">
+      <svg id="chart" viewBox="0 0 820 360" preserveAspectRatio="none"></svg>
+      <div id="tt" style="position:absolute;pointer-events:none;background:#0e1833;border:1px solid #2a3a72;border-radius:8px;padding:8px 10px;font-size:12px;color:#e9edff;display:none;min-width:300px;box-shadow:0 10px 20px rgba(0,0,0,.35)"></div>
+    </div>
+    <div class="legend">
+      <div class="row"><span class="dot" style="background:#6aa6ff"></span>EU</div>
+      <div class="row"><span class="dot" style="background:#45c486"></span>Icke-EU</div>
+      <div class="row"><span class="dot" style="background:#ffb366"></span>RU/BY under</div>
+      <div class="row"><span class="dot" style="background:#ff6b6b"></span>RU/BY över</div>
+    </div>
+  </section>
+
+  <!-- FORMELSPÅRNING — nu efter graf -->
+  <section class="card">
+    <div class="expl">
+      <div class="pane">
+        <h3>Formel (gäller vald period <span id="selYearLbl"></span>)</h3>
+        <div class="formula mono" id="formulaBox">CBAM = max(0, CI_import − CI_benchmark × F) × P_EUA,eff</div>
+        <div class="kv" id="kvBox"></div>
+        <div class="hint">RU/BY: Total = (grundpris × (1 + ad valorem)) + CBAM + specifik (under/över).</div>
+      </div>
+      <div class="pane">
+        <h3>Fältförklaring</h3>
+        <ul class="hint" style="margin:0 0 6px 16px">
+          <li><b>CI_import</b>: faktiska/default utsläpp.</li>
+          <li><b>CI_benchmark</b>: EU-benchmark.</li>
+          <li><b>F_CBAM</b>: fria utsläpp, 2026→2034.</li>
+          <li><b>P_EUA,eff</b>: EUA minus avdrag.</li>
+          <li><b>Grupp</b>: N/M styr RU/BY nivåer.</li>
+        </ul>
+        <div class="formula mono" style="white-space:nowrap">
+          Icke-EU = Grundpris + CBAM<br/>
+          RU/BY under = (Grundpris×1,065) + CBAM + specifik_under<br/>
+          RU/BY över  = (Grundpris×1,065) + CBAM + topp
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TABELL -->
+  <section class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <span class="mono">Årsdata</span>
+      <span class="hint">RU/BY: ad valorem 6,5 % av grundpris. Under: 40/45, 60/70, 80/95 → topp 315/430 från 2029.</span>
+    </div>
+    <div style="overflow:auto"><table id="tbl"></table></div>
+  </section>
+
+  <!-- ADMIN -->
+  <details class="card admin">
+    <summary><strong>Admin-läge</strong> <span class="hint">Redigera data • sparas lokalt • export/import JSON</span></summary>
+    <div class="adm-grid">
+      <div class="adm-section">
+        <div class="adm-head"><h3>EUA prognos (€/t CO₂)</h3><button class="mini-btn" id="btnEUASave">Spara</button></div>
+        <div class="tbl-scroll"><table id="tblEUA"></table></div>
+      </div>
+      <div class="adm-section">
+        <div class="adm-head"><h3>F_CBAM</h3><button class="mini-btn" id="btnFSave">Spara</button></div>
+        <div class="tbl-scroll"><table id="tblF"></table></div>
+      </div>
+      <div class="adm-section">
+        <div class="adm-head"><h3>RU/BY-tullar</h3><button class="mini-btn" id="btnRUSave">Spara</button></div>
+        <div class="grid">
+          <div class="g4">
+            <label>Ad valorem (andel)</label>
+            <input id="adVal" type="number" min="0" max="1" step="0.001"/>
+          </div>
+          <div class="g8 hint">Specifika tillägg (€/t): 2026–2028 under tröskel, från 2029 toppnivåer.</div>
+          <div class="g6">
+            <label>N-varor</label>
+            <div class="row">
+              <input id="n2026" type="number" step="1" style="width:110px"/>
+              <input id="n2027" type="number" step="1" style="width:110px"/>
+              <input id="n2028" type="number" step="1" style="width:110px"/>
+              <input id="nTop"  type="number" step="1" style="width:110px"/>
+            </div>
+          </div>
+          <div class="g6">
+            <label>M-varor</label>
+            <div class="row">
+              <input id="m2026" type="number" step="1" style="width:110px"/>
+              <input id="m2027" type="number" step="1" style="width:110px"/>
+              <input id="m2028" type="number" step="1" style="width:110px"/>
+              <input id="mTop"  type="number" step="1" style="width:110px"/>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="adm-section">
+        <div class="adm-head">
+          <h3>Produkter</h3>
+          <div class="row"><button class="mini-btn" id="btnProdAdd">Lägg till rad</button><button class="mini-btn" id="btnProdSave">Spara</button></div>
+        </div>
+        <div class="tbl-scroll"><table id="tblProd"></table></div>
+      </div>
+      <div class="adm-section">
+        <div class="adm-head">
+          <h3>Export / Import</h3>
+          <div class="row"><button class="mini-btn" id="btnExport">Exportera JSON</button><button class="mini-btn" id="btnImport">Importera JSON</button><button class="mini-btn" id="btnReset">Återställ default</button></div>
+        </div>
+        <textarea id="jsonIO" placeholder="Klistra in JSON här eller kopiera ut..."></textarea>
+      </div>
+    </div>
+  </details>
+</div>
+
+<script>
+/* ===== Defaults + Storage ===== */
+const YEARS=[2026,2027,2028,2029,2030,2031,2032,2033,2034];
+const DEFAULT={
+  F_CBAM:{2026:0.975,2027:0.950,2028:0.900,2029:0.775,2030:0.515,2031:0.390,2032:0.265,2033:0.140,2034:0.000},
+  EUA:{
+    2026:{min:75,mid:98,max:120}, 2027:{min:90,mid:120,max:150}, 2028:{min:105,mid:140,max:175},
+    2029:{min:120,mid:120,max:150}, 2030:{min:150,mid:150,max:175}, 2031:{min:175,mid:175,max:200},
+    2032:{min:200,mid:200,max:225}, 2033:{min:225,mid:225,max:240}, 2034:{min:249,mid:249,max:260}
+  },
+  RU:{ adVal:0.065, early:{N:{2026:40,2027:60,2028:80}, M:{2026:45,2027:70,2028:95}}, top:{N:315,M:430} },
+  PRODUCTS:[
+    {id:'nh3',name:'Ammoniak (NH₃)',kn:'2814 10',grp:'N',ci:2.60,bm:1.52},
+    {id:'hno3',name:'Salpetersyra (HNO₃)',kn:'2808 00 00',grp:'N',ci:1.85,bm:0.30},
+    {id:'co2',name:'Karbonater (CO₂ industr.)',kn:'2811 21 00',grp:'M',ci:0.40,bm:0.25},
+    {id:'urea',name:'Urea',kn:'3102 10',grp:'N',ci:1.80,bm:1.41},
+    {id:'an',name:'Ammoniumnitrat (AN)',kn:'3102 30 00',grp:'N',ci:2.40,bm:1.59},
+    {id:'cani',name:'Kalciumnitrat',kn:'3102 60 00',grp:'N',ci:1.60,bm:1.10},
+    {id:'nano',name:'Natriumnitrat',kn:'3102 50 00',grp:'N',ci:1.70,bm:1.20},
+    {id:'as',name:'Ammoniumsulfat',kn:'3102 21 00',grp:'N',ci:1.40,bm:1.00},
+    {id:'acb',name:'Ammoniumkarbonat/bikarbonat',kn:'3102 29 00',grp:'N',ci:1.20,bm:0.95},
+    {id:'map',name:'MAP',kn:'3105 30 00',grp:'M',ci:1.90,bm:1.55},
+    {id:'dap',name:'DAP',kn:'3105 40 00',grp:'M',ci:2.00,bm:1.60},
+    {id:'npk',name:'Blandgödsel NPK',kn:'3105 10/20/90',grp:'M',ci:2.00,bm:1.80},
+    {id:'ahso4',name:'Ammoniumvätesulfat',kn:'2833 21 00',grp:'M',ci:1.50,bm:1.20},
+    {id:'ap_uns',name:'Ammoniumfosfat (ospec.)',kn:'2835 26 00',grp:'M',ci:1.70,bm:1.45},
+    {id:'cani_th',name:'Kalciumnitrat-tetrahydrat',kn:'2834 29 00',grp:'N',ci:1.60,bm:1.10},
+    {id:'custom',name:'Egen produkt',kn:'',grp:'M',ci:2.00,bm:1.80}
+  ]
+};
+const STORE_KEY='cbam_admin_v1';
+function loadState(){try{const raw=localStorage.getItem(STORE_KEY);if(!raw)return structuredClone(DEFAULT);const parsed=JSON.parse(raw);return Object.assign(structuredClone(DEFAULT),parsed);}catch(e){return structuredClone(DEFAULT);}}
+function saveState(){localStorage.setItem(STORE_KEY,JSON.stringify({F_CBAM,EUA,RU,PRODUCTS}));}
+
+/* ===== Live state ===== */
+let {F_CBAM,EUA,RU,PRODUCTS}=loadState();
+let euaMode='mid'; // min/mid/max/manual
+let calcMode='benchmark'; // benchmark/simple
+let selectedYear=2034;
+
+/* ===== Helpers ===== */
+const $=id=>document.getElementById(id);
+const num=el=>parseFloat((el.value||'').toString().replace(',','.'))||0;
+const fmt0=v=>new Intl.NumberFormat('sv-SE',{maximumFractionDigits:0}).format(Math.round(v));
+const fmt2=v=>new Intl.NumberFormat('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v);
+function setSegPressed(groupSelector,btn){document.querySelectorAll(groupSelector+' button').forEach(b=>b.setAttribute('aria-pressed',b===btn?'true':'false'));}
+
+/* ===== UI: produkter ===== */
+function initProducts(){const sel=$('product');sel.innerHTML='';PRODUCTS.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o);});if(!PRODUCTS.find(p=>p.id===sel.value)) sel.value='urea';applyDefaults();}
+function getProd(){return PRODUCTS.find(x=>x.id===$('product').value)||PRODUCTS[0];}
+function applyDefaults(){const p=getProd();$('ciImport').value=(p?.ci??0).toFixed(2);$('ciBm').value=(p?.bm??0).toFixed(2);$('grp').value=p?.grp||'';$('meta').textContent=`Grupp ${p?.grp||'-'}${p?.kn?` • KN ${p.kn}`:''}`;}
+
+/* ===== Core calc ===== */
+function effectiveEUA(year){const base=euaMode==='manual'?num($('eua')):(EUA?.[year]?.[euaMode]||0);const credit=Math.max(0,num($('credit')));return Math.max(0,base-credit);}
+function cbamForYear(ciI,ciB,year){const pEff=effectiveEUA(year);if(calcMode==='simple')return Math.max(0,ciI)*pEff;const F=F_CBAM?.[year]??0;const diff=ciI-(ciB*F);return Math.max(0,diff)*pEff;}
+function ruSpecUnder(year,grp){const M=grp==='M';if(year<=2028){return M?RU.early.M[year]:RU.early.N[year]}return M?RU.top.M:RU.top.N;}
+function ruSpecOver(year,grp){const M=grp==='M';return M?RU.top.M:RU.top.N;}
+
+/* ===== Series ===== */
+function buildSeries(){
+  const p=getProd(); const base=Math.max(0,num($('base'))); const ciI=Math.max(0,num($('ciImport'))); const ciB=Math.max(0,num($('ciBm')));
+  return YEARS.map(y=>{
+    const cbam=cbamForYear(ciI,ciB,y);
+    const eu=base, non=base+cbam;
+    const adVal=base*(RU.adVal||0);
+    const specU=ruSpecUnder(y,p.grp); const specO=ruSpecOver(y,p.grp);
+    const ruU=(base+adVal)+cbam+specU; const ruO=(base+adVal)+cbam+specO;
+    return {year:y,eu,non,cbam,pEff:effectiveEUA(y),F:F_CBAM?.[y]??0,ruUnder:ruU,ruOver:ruO,specUnder:specU,specOver:specO,base,grp:p.grp,ciI,ciB};
+  });
+}
+
+/* ===== KPI + formel ===== */
+function updateKPIForSelected(series){
+  const d=series.find(x=>x.year===selectedYear);
+  if(!d){['kpiCBAM','kpiCBAMmeta','kpiNon','kpiNonPct','kpiRU','kpiRUmeta','selYearLbl','formulaBox','kvBox'].forEach(id=>$(id).textContent='–');return;}
+  $('kpiCBAM').textContent=`${fmt0(d.cbam)} €/t (år ${d.year})`;
+  $('kpiCBAMmeta').textContent=`P_EUA,eff ${d.pEff.toFixed(0)} • F ${d.F.toFixed(3)} • läge: ${calcMode}`;
+  $('kpiNon').textContent=`${fmt0(d.non)} €/t`;
+  $('kpiNonPct').textContent=d.base>0?`${((d.non-d.base)/d.base*100).toFixed(0)}% vs grundpris`:'–';
+  $('kpiRU').textContent=`${fmt0(d.ruUnder)} / ${fmt0(d.ruOver)} €/t`;
+  $('kpiRUmeta').textContent=`RU specifik under/över: ${fmt0(d.specUnder)} / ${fmt0(d.specOver)} €/t • ad val. ${(RU.adVal*100).toFixed(1)}%`;
+  $('selYearLbl').textContent=d.year;
+  $('formulaBox').textContent=(calcMode==='simple')?'CBAM = CI_import × P_EUA,eff':'CBAM = max(0, CI_import − CI_benchmark × F) × P_EUA,eff';
+  const pEUA=euaMode==='manual'?num($('eua')):(EUA?.[d.year]?.[euaMode]||0);
+  const lines=[['CI_import',d.ciI.toFixed(3)],['CI_benchmark',d.ciB.toFixed(3)],['F (fria utsläpp)',d.F.toFixed(3)],['P_EUA (rå)',pEUA.toFixed(2)],['Avdrag',Math.max(0,num($('credit'))).toFixed(2)],['P_EUA,eff',d.pEff.toFixed(2)]];
+  if(calcMode==='benchmark'){const adj=d.ciB*d.F;const diff=Math.max(0,d.ciI-adj);lines.push(['CI_benchmark × F',adj.toFixed(3)],['max(0, CI_import − adj)',diff.toFixed(3)],['CBAM',(diff*d.pEff).toFixed(2)]);}else{lines.push(['CBAM',(d.ciI*d.pEff).toFixed(2)]);}
+  lines.push(['Icke-EU total',d.non.toFixed(2)],['RU under',d.ruUnder.toFixed(2)],['RU över',d.ruOver.toFixed(2)]);
+  $('kvBox').innerHTML=lines.map(([k,v])=>`<div>${k}</div><div>${v}</div>`).join('');
+}
+
+/* ===== Chart ===== */
+function drawChart(data){
+  const svg=$('chart'), w=820,h=360,pad=52; svg.innerHTML='';
+  const max=Math.max(...data.flatMap(d=>[d.eu,d.non,d.ruUnder,d.ruOver]))*1.12;
+  const xAt=i=>pad+(w-2*pad)*(i/(data.length-1));
+  const yAt=v=>pad+(h-2*pad)*(1-v/Math.max(1,max));
+
+  // klickband
+  for(let i=0;i<data.length;i++){
+    const xC=xAt(i); const half=(w-2*pad)/(data.length-1)/2; const x1=i===0?pad:xC-half, x2=i===data.length-1?w-pad:xC+half;
+    const r=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    r.setAttribute('x',x1); r.setAttribute('y',pad); r.setAttribute('width',x2-x1); r.setAttribute('height',h-2*pad);
+    r.setAttribute('fill',i%2?'#0c1430':'#0a122b'); r.setAttribute('opacity',selectedYear===data[i].year?'1':'0.9'); r.style.cursor='pointer';
+    r.addEventListener('click',()=>{selectedYear=data[i].year; updateKPIForSelected(data); drawChart(data); drawTable(data);});
+    svg.appendChild(r);
+  }
+
+  // axlar
+  const axes=document.createElementNS('http://www.w3.org/2000/svg','g'); axes.setAttribute('stroke','#2a3a72');
+  axes.innerHTML=`<line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}"/><line x1="${pad}" y1="${pad}"   x2="${pad}"    y2="${h-pad}"/>`;
+  svg.appendChild(axes);
+
+  // y-grid
+  const steps=4;
+  for(let i=0;i<=steps;i++){
+    const y=pad+(h-2*pad)*(i/steps); const val=Math.round(max*(1-i/steps));
+    const ln=document.createElementNS('http://www.w3.org/2000/svg','line');
+    ln.setAttribute('x1',pad); ln.setAttribute('x2',w-pad); ln.setAttribute('y1',y); ln.setAttribute('y2',y); ln.setAttribute('stroke','#1b2a57');
+    svg.appendChild(ln);
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',6); t.setAttribute('y',y+4); t.setAttribute('fill','#93a0c6'); t.setAttribute('font-size','11'); t.textContent=fmt0(val);
+    svg.appendChild(t);
+  }
+
+  // x labels + selektion
+  data.forEach((d,i)=>{
+    const lbl=document.createElementNS('http://www.w3.org/2000/svg','text');
+    lbl.setAttribute('x',xAt(i)); lbl.setAttribute('y',h-pad+14); lbl.setAttribute('fill','#93a0c6'); lbl.setAttribute('font-size','11'); lbl.setAttribute('text-anchor','middle');
+    lbl.textContent=d.year; svg.appendChild(lbl);
+    if(d.year===selectedYear){
+      const xC=xAt(i); const half=(w-2*pad)/(data.length-1)/2; const x1=i===0?pad:xC-half, x2=i===data.length-1?w-pad:xC+half;
+      const sel=document.createElementNS('http://www.w3.org/2000/svg','rect');
+      sel.setAttribute('x',x1); sel.setAttribute('y',pad); sel.setAttribute('width',x2-x1); sel.setAttribute('height',h-2*pad);
+      sel.setAttribute('fill','none'); sel.setAttribute('stroke',getComputedStyle(document.documentElement).getPropertyValue('--accent')||'#6aa6ff'); sel.setAttribute('stroke-width','2');
+      svg.appendChild(sel);
+    }
+  });
+
+  function draw(vals,color){
+    const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d',vals.map((v,i)=>`${i?'L':'M'} ${xAt(i)} ${yAt(v)}`).join(' '));
+    p.setAttribute('fill','none'); p.setAttribute('stroke',color); p.setAttribute('stroke-width','2.2'); g.appendChild(p);
+    vals.forEach((v,i)=>{const c=document.createElementNS('http://www.w3.org/2000/svg','circle'); c.setAttribute('cx',xAt(i)); c.setAttribute('cy',yAt(v)); c.setAttribute('r',3.5); c.setAttribute('fill',color); g.appendChild(c);});
+    svg.appendChild(g);
+  }
+  draw(data.map(d=>d.eu),'#6aa6ff');
+  draw(data.map(d=>d.non),'#45c486');
+  draw(data.map(d=>d.ruUnder),'#ffb366');
+  draw(data.map(d=>d.ruOver),'#ff6b6b');
+
+  // tooltip
+  const tt=$('tt');
+  svg.addEventListener('mousemove',e=>{
+    const rect=svg.getBoundingClientRect(); const relX=e.clientX-rect.left;
+    const xs=data.map((_,i)=>pad+(w-2*pad)*(i/(data.length-1)));
+    let idx=0,dist=Infinity; xs.forEach((x,i)=>{const d=Math.abs(relX-x); if(d<dist){dist=d; idx=i;}});
+    const d=data[idx];
+    tt.style.display='block';
+    tt.style.left=(e.clientX-rect.left+12)+'px';
+    tt.style.top =(e.clientY-rect.top +12)+'px';
+    tt.innerHTML=`<b>${d.year}</b><br>EU: ${fmt0(d.eu)} €/t • Icke-EU: ${fmt0(d.non)} €/t<br>RU under: ${fmt0(d.ruUnder)} €/t • RU över: ${fmt0(d.ruOver)} €/t<br>CBAM: ${fmt0(d.cbam)} €/t • F=${d.F.toFixed(3)} • P_EUA,eff=${d.pEff.toFixed(2)} €/tCO₂`;
+  });
+  svg.addEventListener('mouseleave',()=>{tt.style.display='none';});
+}
+
+/* ===== Tabell ===== */
+function drawTable(s){
+  const base=Math.max(0,num($('base')));
+  const rows=s.map(d=>{
+    const pct=base>0?((d.non-base)/base*100):0;
+    return `<tr>
+      <td>${d.year}${d.year===selectedYear?' ←':''}</td>
+      <td class="num">${d.F.toFixed(3)}</td>
+      <td class="num">${d.pEff.toFixed(2)}</td>
+      <td class="num">${fmt2(d.cbam)}</td>
+      <td class="num">${fmt2(d.eu)}</td>
+      <td class="num">${fmt2(d.non)}</td>
+      <td class="num">${fmt2(d.ruUnder)}</td>
+      <td class="num">${fmt2(d.ruOver)}</td>
+      <td class="num">${fmt2(pct)}%</td>
+    </tr>`;
+  }).join('');
+  $('tbl').innerHTML=`<thead><tr>
+    <th>År</th><th class="num">F_CBAM</th><th class="num">P_EUA,eff</th><th class="num">CBAM €/t</th>
+    <th class="num">EU €/t</th><th class="num">Icke-EU €/t</th><th class="num">RU under €/t</th><th class="num">RU över €/t</th><th class="num">Påslag %</th>
+  </tr></thead><tbody>${rows}</tbody>`;
+}
+
+/* ===== Admin renderers + wiring ===== */
+function renderAdminEUA(){const t=$('tblEUA');t.innerHTML=`<thead><tr><th>År</th><th class="num">min</th><th class="num">mid</th><th class="num">max</th></tr></thead>
+<tbody>${YEARS.map(y=>`<tr>
+  <td>${y}</td>
+  <td class="num"><input data-adm="eua-min" data-year="${y}" type="number" step="0.1" value="${EUA[y]?.min??0}"></td>
+  <td class="num"><input data-adm="eua-mid" data-year="${y}" type="number" step="0.1" value="${EUA[y]?.mid??0}"></td>
+  <td class="num"><input data-adm="eua-max" data-year="${y}" type="number" step="0.1" value="${EUA[y]?.max??0}"></td>
+</tr>`).join('')}</tbody>`;}
+function renderAdminF(){const t=$('tblF');t.innerHTML=`<thead><tr><th>År</th><th class="num">F</th></tr></thead>
+<tbody>${YEARS.map(y=>`<tr><td>${y}</td><td class="num"><input data-adm="f" data-year="${y}" type="number" min="0" max="1" step="0.001" value="${F_CBAM[y]??0}"></td></tr>`).join('')}</tbody>`;}
+function renderAdminRU(){$('adVal').value=RU.adVal??0.065;$('n2026').value=RU.early.N[2026];$('n2027').value=RU.early.N[2027];$('n2028').value=RU.early.N[2028];$('nTop').value=RU.top.N;$('m2026').value=RU.early.M[2026];$('m2027').value=RU.early.M[2027];$('m2028').value=RU.early.M[2028];$('mTop').value=RU.top.M;}
+function renderAdminProducts(){const t=$('tblProd');t.innerHTML=`<thead><tr>
+<th>ID</th><th>Namn</th><th>Grupp</th><th>KN</th><th class="num">CI_import</th><th class="num">CI_benchmark</th><th></th>
+</tr></thead><tbody>${PRODUCTS.map((p,i)=>`<tr>
+<td><input data-adm="prod-id" data-idx="${i}" value="${p.id}"></td>
+<td><input data-adm="prod-name" data-idx="${i}" value="${p.name}"></td>
+<td><select data-adm="prod-grp" data-idx="${i}"><option value="N"${p.grp==='N'?' selected':''}>N</option><option value="M"${p.grp==='M'?' selected':''}>M</option></select></td>
+<td><input data-adm="prod-kn" data-idx="${i}" value="${p.kn??''}"></td>
+<td class="num"><input data-adm="prod-ci" data-idx="${i}" type="number" step="0.01" value="${p.ci??0}"></td>
+<td class="num"><input data-adm="prod-bm" data-idx="${i}" type="number" step="0.01" value="${p.bm??0}"></td>
+<td><button class="mini-btn" data-adm="prod-del" data-idx="${i}">Ta bort</button></td></tr>`).join('')}</tbody>`;}
+function bindAdmin(){
+  $('btnEUASave').onclick=()=>{document.querySelectorAll('[data-adm^="eua-"]').forEach(inp=>{const y=+inp.dataset.year;const k=inp.dataset.adm.split('-')[1];EUA[y]=EUA[y]||{min:0,mid:0,max:0};EUA[y][k]=parseFloat(inp.value)||0;});saveState();refresh();};
+  $('btnFSave').onclick=()=>{document.querySelectorAll('[data-adm="f"]').forEach(inp=>{const y=+inp.dataset.year;F_CBAM[y]=Math.max(0,Math.min(1,parseFloat(inp.value)||0));});saveState();refresh();};
+  $('btnRUSave').onclick=()=>{RU.adVal=Math.max(0,Math.min(1,parseFloat($('adVal').value)||0));
+    RU.early.N[2026]=+$('n2026').value||0; RU.early.N[2027]=+$('n2027').value||0; RU.early.N[2028]=+$('n2028').value||0;
+    RU.early.M[2026]=+$('m2026').value||0; RU.early.M[2027]=+$('m2027').value||0; RU.early.M[2028]=+$('m2028').value||0;
+    RU.top.N=+$('nTop').value||0; RU.top.M=+$('mTop').value||0; saveState();refresh();};
+  $('btnProdAdd').onclick=()=>{PRODUCTS.push({id:`p${Date.now()%10000}`,name:'Ny produkt',grp:'N',kn:'',ci:1.00,bm:0.80});renderAdminProducts();bindAdminProducts();saveState();initProducts();refresh();};
+  $('btnProdSave').onclick=()=>{saveState();initProducts();refresh();};
+  $('btnExport').onclick=()=>{$('jsonIO').value=JSON.stringify({F_CBAM,EUA,RU,PRODUCTS},null,2);};
+  $('btnImport').onclick=()=>{try{const obj=JSON.parse($('jsonIO').value||'{}');if(obj.F_CBAM)F_CBAM=obj.F_CBAM;if(obj.EUA)EUA=obj.EUA;if(obj.RU)RU=obj.RU;if(obj.PRODUCTS)PRODUCTS=obj.PRODUCTS;saveState();initProducts();renderAdminAll();refresh();}catch(e){alert('Ogiltig JSON');}};
+  $('btnReset').onclick=()=>{({F_CBAM,EUA,RU,PRODUCTS}=structuredClone(DEFAULT));saveState();initProducts();renderAdminAll();refresh();};
+}
+function bindAdminProducts(){
+  document.querySelectorAll('[data-adm="prod-id"]').forEach(inp=>inp.oninput=()=>{PRODUCTS[inp.dataset.idx].id=inp.value;saveState();});
+  document.querySelectorAll('[data-adm="prod-name"]').forEach(inp=>inp.oninput=()=>{PRODUCTS[inp.dataset.idx].name=inp.value;saveState();});
+  document.querySelectorAll('[data-adm="prod-grp"]').forEach(sel=>sel.onchange=()=>{PRODUCTS[sel.dataset.idx].grp=sel.value;saveState();});
+  document.querySelectorAll('[data-adm="prod-kn"]').forEach(inp=>inp.oninput=()=>{PRODUCTS[inp.dataset.idx].kn=inp.value;saveState();});
+  document.querySelectorAll('[data-adm="prod-ci"]').forEach(inp=>inp.oninput=()=>{PRODUCTS[inp.dataset.idx].ci=parseFloat(inp.value)||0;saveState();});
+  document.querySelectorAll('[data-adm="prod-bm"]').forEach(inp=>inp.oninput=()=>{PRODUCTS[inp.dataset.idx].bm=parseFloat(inp.value)||0;saveState();});
+  document.querySelectorAll('[data-adm="prod-del"]').forEach(btn=>btn.onclick=()=>{const i=+btn.dataset.idx;PRODUCTS.splice(i,1);renderAdminProducts();bindAdminProducts();saveState();initProducts();refresh();});
+}
+function renderAdminAll(){renderAdminEUA();renderAdminF();renderAdminRU();renderAdminProducts();bindAdminProducts();}
+
+/* ===== Wiring (main UI) ===== */
+['product','base','eua','credit','ciImport','ciBm'].forEach(id=>$(id).addEventListener('input',refresh));
+document.querySelectorAll('#segEUA [data-mode]').forEach(b=>b.onclick=()=>{euaMode=b.dataset.mode;setSegPressed('#segEUA',b);$('eua').disabled=(euaMode!=='manual');refresh();});
+document.querySelectorAll('#segCalc [data-calc]').forEach(b=>b.onclick=()=>{calcMode=b.dataset.calc;setSegPressed('#segCalc',b);$('calcBadge').textContent=(calcMode==='benchmark')?'Benchmark: CBAM = max(0, CI_import − CI_benchmark × F) × P_EUA,eff':'Simple: CBAM = CI_import × P_EUA,eff';refresh();});
+
+/* ===== ETS/urklipp integration ===== */
+const teUrl='https://tradingeconomics.com/commodity/carbon';
+function openTEPopup(){
+  const w=1200,h=800,y=Math.max(0,(window.screen.height-h)/2),x=Math.max(0,(window.screen.width-w)/2);
+  const win=window.open(teUrl,'TE_Carbon',`width=${w},height=${h},left=${x},top=${y},resizable=yes,scrollbars=yes`);
+  const st=$('etsStatus'); if(!win){if(st) st.textContent='Popup blockerad. Tillåt popup och försök igen.';return;}
+  if(st) st.textContent='Sidan öppnad. Kopiera priset och klicka ”Klistra in ETS”.'; win.focus();
+}
+async function pasteETS(){
+  const status=$('etsStatus');
+  try{
+    if(!navigator.clipboard){ if(status) status.textContent='Urklipps-API saknas. Klistra in manuellt.'; return; }
+    const txt=await navigator.clipboard.readText();
+    if(!txt){ if(status) status.textContent='Urklipp tomt.'; return; }
+    const m=txt.match(/(\d{1,3}(?:[.,]\d{1,3})?)/);
+    if(!m){ if(status) status.textContent='Inget tal hittat.'; return; }
+    const val=parseFloat(m[1].replace(',','.'));
+    if(!isFinite(val)){ if(status) status.textContent='Tal kunde inte tolkas.'; return; }
+
+    // sätt ETS-fältet
+    $('ets').value=val.toFixed(2);
+
+    // växla till manuellt EUA-läge och använd värdet som P_EUA
+    const manualBtn=document.querySelector('#segEUA [data-mode="manual"]');
+    euaMode='manual'; setSegPressed('#segEUA',manualBtn);
+    $('eua').disabled=false; $('eua').value=val.toFixed(2);
+
+    if(status) status.textContent=`ETS uppdaterat till ${val.toFixed(2)} €/tCO₂e och tillämpat som P_EUA (manuellt).`;
+    refresh();
+  }catch(err){ if(status) status.textContent='Kunde inte läsa urklipp.'; }
+}
+document.getElementById('btnOpenTE').addEventListener('click',openTEPopup);
+document.getElementById('btnPasteETS').addEventListener('click',pasteETS);
+
+/* ===== Init ===== */
+initProducts();
+$('eua').disabled=(euaMode!=='manual');
+renderAdminAll(); bindAdmin();
+selectedYear=2034; refresh();
+
+/* ===== Refresh ===== */
+function refresh(){applyDefaults();const s=buildSeries();updateKPIForSelected(s);drawChart(s);drawTable(s);}
+</script>
+</body>
+</html>
